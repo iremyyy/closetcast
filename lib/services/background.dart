@@ -33,7 +33,7 @@ Future<void> registerBackgroundTasks() async {
       rainCheckTask,
       frequency: const Duration(hours: 3),
       constraints: Constraints(networkType: NetworkType.connected),
-      existingWorkPolicy: ExistingWorkPolicy.keep,
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
     );
   } catch (_) {
     // Background scheduling is optional — the app works fine without it.
