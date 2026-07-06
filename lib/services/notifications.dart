@@ -97,6 +97,9 @@ class NotificationService {
         // SCHEDULE_EXACT_ALARM permission dance on Android 12+.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time, // repeat daily
+        // iOS-only semantics, but required by the v18 API surface.
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
       );
     } catch (_) {
       // Never let notification scheduling break app startup.
