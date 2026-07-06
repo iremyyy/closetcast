@@ -136,24 +136,30 @@ ROOT_GRADLE_GROOVY = ROOT / "android/build.gradle"
 # androidx/lifecycle deps demand 36+. Reflection avoids compile-time AGP
 # class references in the root build script.
 SUBPROJECT_FORCE_KTS = """
+fun forceCompileSdk(p: Project) {
+    val androidExt = p.extensions.findByName("android") ?: return
+    try {
+        androidExt.javaClass.getMethod("compileSdkVersion", Int::class.java)
+            .invoke(androidExt, 36)
+    } catch (_: Exception) {}
+}
 subprojects {
-    afterEvaluate {
-        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
-        try {
-            androidExt.javaClass.getMethod("compileSdkVersion", Int::class.java)
-                .invoke(androidExt, 36)
-        } catch (_: Exception) {}
-    }
+    // Flutter's template eagerly evaluates some subprojects; afterEvaluate
+    // throws on those, so branch on evaluation state.
+    if (state.executed) forceCompileSdk(this)
+    else afterEvaluate { forceCompileSdk(this) }
 }
 """
 
 SUBPROJECT_FORCE_GROOVY = """
-subprojects {
-    afterEvaluate { project ->
-        if (project.hasProperty("android")) {
-            try { project.android.compileSdkVersion 36 } catch (ignored) {}
-        }
+def forceCompileSdk = { p ->
+    if (p.hasProperty("android")) {
+        try { p.android.compileSdkVersion 36 } catch (ignored) {}
     }
+}
+subprojects { sp ->
+    if (sp.state.executed) forceCompileSdk(sp)
+    else sp.afterEvaluate { forceCompileSdk(it) }
 }
 """
 
