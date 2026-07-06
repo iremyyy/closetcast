@@ -128,6 +128,49 @@ def patch_gradle():
     print(f"patched {path.name}")
 
 
+ROOT_GRADLE_KTS = ROOT / "android/build.gradle.kts"
+ROOT_GRADLE_GROOVY = ROOT / "android/build.gradle"
+
+# Force every plugin subproject to compile against a modern SDK. Old plugins
+# (e.g. file_picker 8.x) hardcode compileSdk 34 while newer transitive
+# androidx/lifecycle deps demand 36+. Reflection avoids compile-time AGP
+# class references in the root build script.
+SUBPROJECT_FORCE_KTS = """
+subprojects {
+    afterEvaluate {
+        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
+        try {
+            androidExt.javaClass.getMethod("compileSdkVersion", Int::class.java)
+                .invoke(androidExt, 36)
+        } catch (_: Exception) {}
+    }
+}
+"""
+
+SUBPROJECT_FORCE_GROOVY = """
+subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            try { project.android.compileSdkVersion 36 } catch (ignored) {}
+        }
+    }
+}
+"""
+
+
+def patch_root_gradle():
+    if ROOT_GRADLE_KTS.exists():
+        path, snippet = ROOT_GRADLE_KTS, SUBPROJECT_FORCE_KTS
+    elif ROOT_GRADLE_GROOVY.exists():
+        path, snippet = ROOT_GRADLE_GROOVY, SUBPROJECT_FORCE_GROOVY
+    else:
+        die("no root android build.gradle(.kts) found")
+    text = path.read_text()
+    if "compileSdkVersion" not in text:
+        path.write_text(text + "\n" + snippet)
+        print(f"patched root {path.name} (force plugin compileSdk 36)")
+
+
 def remove_broken_default_test():
     # `flutter create` drops a widget_test.dart referencing MyApp, which we
     # don't have. It would only break `flutter test`, but remove it anyway.
@@ -140,5 +183,6 @@ def remove_broken_default_test():
 if __name__ == "__main__":
     patch_manifest()
     patch_gradle()
+    patch_root_gradle()
     remove_broken_default_test()
     print("android patching complete")

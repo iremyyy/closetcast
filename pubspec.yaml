@@ -33,7 +33,7 @@ dependencies:
 
   # Export / import
   share_plus: ^10.0.2
-  file_picker: ^8.1.2
+  file_picker: ">=8.1.2 <11.0.0"
 
   # Misc
   intl: ^0.19.0
