@@ -92,6 +92,22 @@ def patch_gradle():
             1,
         )
 
+    # Disable R8 minify/shrink for release. ML Kit + R8 is the most common
+    # release-build failure ("Missing classes detected while running R8");
+    # for a personal sideloaded app the size win isn't worth the fragility.
+    if "isMinifyEnabled" not in text and "minifyEnabled" not in text:
+        m = re.search(r"buildTypes\s*\{\s*\n(\s*)release\s*\{", text)
+        if m:
+            indent = m.group(1) + "    "
+            insert = (
+                f"\n{indent}isMinifyEnabled = false\n{indent}isShrinkResources = false"
+                if kts
+                else f"\n{indent}minifyEnabled false\n{indent}shrinkResources false"
+            )
+            text = text[: m.end()] + insert + text[m.end():]
+        else:
+            print("WARNING: no buildTypes.release block found; skipping minify patch")
+
     # Core-library desugaring — required by flutter_local_notifications.
     if "coreLibraryDesugaring" not in text:
         if kts:
