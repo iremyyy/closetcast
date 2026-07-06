@@ -5,6 +5,16 @@ import 'models.dart';
 import 'seed.dart';
 
 /// Single sqflite database for the whole app.
+const _fitsTableSql = '''
+  CREATE TABLE IF NOT EXISTS fits (
+    id TEXT PRIMARY KEY,
+    dateKey TEXT NOT NULL,
+    photoPath TEXT NOT NULL,
+    itemIds TEXT NOT NULL,
+    weather TEXT NOT NULL
+  )
+''';
+
 class AppDb {
   AppDb._();
   static final AppDb instance = AppDb._();
@@ -16,7 +26,14 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       p.join(dir, 'closetcast.db'),
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldV, newV) async {
+        if (oldV < 2) {
+          await db.execute(
+              'ALTER TABLE items ADD COLUMN wornSinceWash INTEGER NOT NULL DEFAULT 0');
+          await db.execute(_fitsTableSql);
+        }
+      },
       onCreate: (db, v) async {
         await db.execute('''
           CREATE TABLE items (
@@ -31,10 +48,12 @@ class AppDb {
             photoPath TEXT,
             inLaundry INTEGER NOT NULL,
             timesWorn INTEGER NOT NULL,
+            wornSinceWash INTEGER NOT NULL DEFAULT 0,
             notes TEXT,
             isSample INTEGER NOT NULL
           )
         ''');
+        await db.execute(_fitsTableSql);
         await db.execute('''
           CREATE TABLE wear_logs (
             id TEXT PRIMARY KEY,
@@ -88,9 +107,39 @@ class AppDb {
     final batch = d.batch();
     for (final id in ids) {
       batch.rawUpdate(
-          'UPDATE items SET timesWorn = timesWorn + 1 WHERE id = ?', [id]);
+          'UPDATE items SET timesWorn = timesWorn + 1, '
+          'wornSinceWash = wornSinceWash + 1 WHERE id = ?',
+          [id]);
     }
     await batch.commit(noResult: true);
+  }
+
+  /// Mark items as in-laundry and reset their wear-since-wash counter.
+  Future<void> sendToLaundry(List<String> ids) async {
+    final d = await db;
+    final batch = d.batch();
+    for (final id in ids) {
+      batch.rawUpdate(
+          'UPDATE items SET inLaundry = 1, wornSinceWash = 0 WHERE id = ?',
+          [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // ---------- saved fits ----------
+
+  Future<List<SavedFit>> allFits() async {
+    final rows = await (await db).query('fits', orderBy: 'dateKey DESC');
+    return rows.map(SavedFit.fromMap).toList();
+  }
+
+  Future<void> insertFit(SavedFit fit) async {
+    await (await db).insert('fits', fit.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteFit(String id) async {
+    await (await db).delete('fits', where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------- wear logs ----------

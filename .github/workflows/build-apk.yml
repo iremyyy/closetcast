@@ -35,7 +35,7 @@ jobs:
         run: python3 tool/patch_android.py
 
       - name: Resolve dependencies
-        run: flutter pub get
+        run: flutter pub get 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
       - name: Analyze (non-blocking)
         run: flutter analyze || true

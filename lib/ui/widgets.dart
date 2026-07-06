@@ -4,40 +4,84 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 
-/// Small square thumbnail: photo if present, otherwise a colored icon tile.
+/// Emoji for a clothing item, from its name first, category as fallback.
+String emojiForItem(ClothingItem item) {
+  final n = item.name.toLowerCase();
+  const byKeyword = <String, String>{
+    'hoodie': '🧥',
+    'sweater': '🧶',
+    'gym': '🎽',
+    'blouse': '👚',
+    'shirt': '👕',
+    'jeans': '👖',
+    'trouser': '👖',
+    'legging': '👖',
+    'shorts': '🩳',
+    'coat': '🧥',
+    'puffer': '🧥',
+    'shell': '🧥',
+    'wind': '🧥',
+    'boot': '🥾',
+    'sandal': '🩴',
+    'sneaker': '👟',
+    'heel': '👠',
+    'scarf': '🧣',
+    'beanie': '🧢',
+    'cap': '🧢',
+    'hat': '👒',
+    'glove': '🧤',
+    'sock': '🧦',
+    'umbrella': '☂️',
+  };
+  for (final e in byKeyword.entries) {
+    if (n.contains(e.key)) return e.value;
+  }
+  return switch (item.category) {
+    Category.top => '👕',
+    Category.bottom => '👖',
+    Category.dress => '👗',
+    Category.jacket => '🧥',
+    Category.shoes => '👟',
+    Category.accessory => '🧢',
+  };
+}
+
+/// Small square thumbnail: photo if present, otherwise an emoji tile on the
+/// item's color.
 class ItemThumb extends StatelessWidget {
   final ClothingItem item;
   final double size;
   const ItemThumb(this.item, {super.key, this.size = 56});
-
-  IconData get _icon => switch (item.category) {
-        Category.top => Icons.dry_cleaning_outlined,
-        Category.bottom => Icons.straighten,
-        Category.dress => Icons.woman,
-        Category.jacket => Icons.checkroom,
-        Category.shoes => Icons.roller_skating_outlined,
-        Category.accessory => Icons.watch_outlined,
-      };
 
   @override
   Widget build(BuildContext context) {
     final color = item.colorValue != null
         ? Color(item.colorValue!)
         : Theme.of(context).colorScheme.surfaceContainerHighest;
-    final onColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
     Widget child;
     if (item.photoPath != null && File(item.photoPath!).existsSync()) {
       child = Image.file(File(item.photoPath!),
           width: size, height: size, fit: BoxFit.cover);
     } else {
+      // Soften the raw garment color so the emoji reads on top of it.
+      final bg = Color.lerp(
+          color, Theme.of(context).colorScheme.surface, 0.35)!;
       child = Container(
         width: size,
         height: size,
-        color: color,
-        child: Icon(_icon, color: onColor, size: size * 0.5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [bg, color],
+          ),
+        ),
+        child: Center(
+          child: Text(
+            emojiForItem(item),
+            style: TextStyle(fontSize: size * 0.45),
+          ),
+        ),
       );
     }
     return ClipRRect(borderRadius: BorderRadius.circular(12), child: child);

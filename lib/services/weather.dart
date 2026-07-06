@@ -105,6 +105,14 @@ class WeatherService {
       final hourly = result.$2;
       final wr = WeatherResult(snapshot, hourly, place.name);
       await _saveCache(wr);
+      // Feed the background rain-check: last coords + today's morning
+      // baseline (first successful fetch of the day wins).
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('last_coords', '${place.lat},${place.lon}');
+      final dateKey = snapshot.date.toIso8601String().split('T').first;
+      if (!prefs.containsKey('morning_rain_$dateKey')) {
+        await prefs.setDouble('morning_rain_$dateKey', snapshot.rainProb);
+      }
       return wr;
     } catch (_) {
       return _fromCache();

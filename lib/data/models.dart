@@ -34,6 +34,10 @@ class ClothingItem {
   String? photoPath;
   bool inLaundry;
   int timesWorn;
+
+  /// Wears since the item last went through the laundry — powers the
+  /// "toss it in the wash?" nudge.
+  int wornSinceWash;
   String? notes;
 
   /// True for the starter-wardrobe samples so the UI can mark them.
@@ -51,6 +55,7 @@ class ClothingItem {
     this.photoPath,
     this.inLaundry = false,
     this.timesWorn = 0,
+    this.wornSinceWash = 0,
     this.notes,
     this.isSample = false,
   })  : tags = tags ?? [],
@@ -68,6 +73,7 @@ class ClothingItem {
         'photoPath': photoPath,
         'inLaundry': inLaundry ? 1 : 0,
         'timesWorn': timesWorn,
+        'wornSinceWash': wornSinceWash,
         'notes': notes,
         'isSample': isSample ? 1 : 0,
       };
@@ -84,6 +90,8 @@ class ClothingItem {
         photoPath: m['photoPath'] as String?,
         inLaundry: (m['inLaundry'] as int) == 1,
         timesWorn: m['timesWorn'] as int,
+        // Null-safe: absent in v1 JSON backups.
+        wornSinceWash: (m['wornSinceWash'] as int?) ?? 0,
         notes: m['notes'] as String?,
         isSample: (m['isSample'] as int) == 1,
       );
@@ -203,6 +211,41 @@ class WearLog {
         windWasIssue: (m['windWasIssue'] as int) == 1,
         jacketUnnecessary: (m['jacketUnnecessary'] as int) == 1,
         neededMoreLayers: (m['neededMoreLayers'] as int) == 1,
+      );
+}
+
+/// A worn outfit captured as a photo — the "fits" gallery. Saved fits count
+/// as strong positive signals for the recommendation engine.
+class SavedFit {
+  final String id;
+  final String dateKey;
+  final String photoPath;
+  final List<String> itemIds;
+  final WeatherSnapshot weather;
+
+  const SavedFit({
+    required this.id,
+    required this.dateKey,
+    required this.photoPath,
+    required this.itemIds,
+    required this.weather,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'dateKey': dateKey,
+        'photoPath': photoPath,
+        'itemIds': jsonEncode(itemIds),
+        'weather': jsonEncode(weather.toJson()),
+      };
+
+  factory SavedFit.fromMap(Map<String, dynamic> m) => SavedFit(
+        id: m['id'] as String,
+        dateKey: m['dateKey'] as String,
+        photoPath: m['photoPath'] as String,
+        itemIds: (jsonDecode(m['itemIds'] as String) as List).cast<String>(),
+        weather: WeatherSnapshot.fromJson(
+            jsonDecode(m['weather'] as String) as Map<String, dynamic>),
       );
 }
 

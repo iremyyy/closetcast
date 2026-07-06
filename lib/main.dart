@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'services/background.dart';
+import 'services/export.dart';
 import 'services/notifications.dart';
 import 'ui/home_shell.dart';
 
@@ -7,7 +9,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificationService.init();
   await NotificationService.scheduleAll();
+  await registerBackgroundTasks(); // rain-change alerts (best-effort)
   runApp(const ClosetCastApp());
+  AutoBackup.maybeRun(); // weekly silent backup, off the critical path
 }
 
 class ClosetCastApp extends StatelessWidget {

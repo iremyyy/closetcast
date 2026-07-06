@@ -80,7 +80,52 @@ class _CheckinScreenState extends State<CheckinScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Logged! Tomorrow\'s picks just got smarter. ✨')));
-    Navigator.pop(context);
+
+    // Laundry nudge: anything worn 3+ times since its last wash?
+    final fresh = await AppDb.instance.allItems();
+    final tired = fresh
+        .where((i) =>
+            _selected.contains(i.id) && !i.inLaundry && i.wornSinceWash >= 3)
+        .toList();
+    if (tired.isNotEmpty && mounted) {
+      final toWash = await showDialog<List<String>>(
+        context: context,
+        builder: (c) {
+          final picked = {for (final i in tired) i.id: true};
+          return StatefulBuilder(
+            builder: (c, setD) => AlertDialog(
+              title: const Text('Laundry time? 🧺'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('These have been worn 3+ times since their last wash:'),
+                  ...tired.map((i) => CheckboxListTile(
+                        dense: true,
+                        title: Text('${i.name} (${i.wornSinceWash}× since wash)'),
+                        value: picked[i.id],
+                        onChanged: (v) => setD(() => picked[i.id] = v ?? false),
+                      )),
+                ],
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c, <String>[]),
+                    child: const Text('Not yet')),
+                FilledButton(
+                  onPressed: () => Navigator.pop(c,
+                      picked.entries.where((e) => e.value).map((e) => e.key).toList()),
+                  child: const Text('Mark as in laundry'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      if (toWash != null && toWash.isNotEmpty) {
+        await AppDb.instance.sendToLaundry(toWash);
+      }
+    }
+    if (mounted) Navigator.pop(context);
   }
 
   @override

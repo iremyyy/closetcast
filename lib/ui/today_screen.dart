@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
@@ -8,6 +9,7 @@ import '../ml/engine.dart';
 import '../ml/outfit_builder.dart';
 import '../services/weather.dart';
 import 'checkin_screen.dart';
+import 'fit_log_screen.dart';
 import 'widgets.dart';
 
 class TodayScreen extends StatefulWidget {
@@ -49,6 +51,7 @@ class TodayScreenState extends State<TodayScreen> {
       final model = ComfortModel(
         wearLogs: await db.allWearLogs(),
         swipeLogs: await db.allSwipeLogs(),
+        fits: await db.allFits(),
       );
       if (weather == null) {
         setState(() {
@@ -144,6 +147,8 @@ class TodayScreenState extends State<TodayScreen> {
           const SizedBox(height: 12),
           _deckSection(),
           const SizedBox(height: 12),
+          _fitPhotoButton(),
+          const SizedBox(height: 8),
           _checkinButton(),
           const SizedBox(height: 24),
         ],
@@ -399,6 +404,47 @@ class TodayScreenState extends State<TodayScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _fitPhotoButton() {
+    return FilledButton.icon(
+      icon: const Icon(Icons.photo_camera_outlined),
+      label: const Text('Log today\'s fit from a photo'),
+      onPressed: () async {
+        final source = await showModalBottomSheet<ImageSource>(
+          context: context,
+          builder: (c) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Take a photo'),
+                  onTap: () => Navigator.pop(c, ImageSource.camera),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Pick from gallery'),
+                  onTap: () => Navigator.pop(c, ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (source == null || !mounted) return;
+        final picked = await ImagePicker()
+            .pickImage(source: source, maxWidth: 1600, imageQuality: 88);
+        if (picked == null || !mounted) return;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FitLogScreen(
+                photoPath: picked.path, weather: _weather!.today),
+          ),
+        );
+        _load();
+      },
     );
   }
 

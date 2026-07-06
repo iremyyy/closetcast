@@ -58,7 +58,26 @@ class ComfortModel {
   final List<WearLog> wearLogs;
   final List<SwipeLog> swipeLogs;
 
-  ComfortModel({required this.wearLogs, required this.swipeLogs});
+  /// Saved fits (photo-logged outfits) count as strong likes: each is added
+  /// as two pseudo-swipes, doubling its weight vs. a normal right-swipe —
+  /// actually wearing something is a stronger signal than liking a card.
+  ComfortModel({
+    required this.wearLogs,
+    required List<SwipeLog> swipeLogs,
+    List<SavedFit> fits = const [],
+  }) : swipeLogs = [
+          ...swipeLogs,
+          for (final f in fits)
+            for (var i = 0; i < 2; i++)
+              SwipeLog(
+                id: 'fit-$i-${f.id}',
+                dateKey: f.dateKey,
+                weather: f.weather,
+                itemIds: f.itemIds,
+                outfitWarmth: 0,
+                liked: true,
+              ),
+        ];
 
   // ---------- similarity weighting ----------
 

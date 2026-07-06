@@ -156,6 +156,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.history_outlined),
+            title: const Text('Automatic weekly backups'),
+            subtitle: const Text(
+                'Saved silently inside the app every 7 days (kept: last 4)'),
+            onTap: () async {
+              final files = await AutoBackup.list();
+              if (!context.mounted) return;
+              showModalBottomSheet(
+                context: context,
+                builder: (c) => ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('Auto-backups', style: theme.textTheme.titleMedium),
+                    if (files.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                            'None yet — the first one is created a week after install.'),
+                      ),
+                    ...files.map((f) => ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.insert_drive_file_outlined),
+                          title: Text(f.path.split('/').last),
+                          trailing: TextButton(
+                            child: const Text('Restore'),
+                            onPressed: () async {
+                              try {
+                                final msg = await AutoBackup.restore(f);
+                                if (c.mounted) {
+                                  Navigator.pop(c);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(msg)));
+                                }
+                              } catch (e) {
+                                if (c.mounted) {
+                                  ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+                                      content: Text('Restore failed: $e')));
+                                }
+                              }
+                            },
+                          ),
+                        )),
+                  ],
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('Import from JSON backup'),
             onTap: () async {

@@ -83,12 +83,55 @@ class _ItemEditScreenState extends State<ItemEditScreen> {
     }
   }
 
+  /// RGB distance for the duplicate guard.
+  double _colorDist(int a, int b) {
+    final dr = ((a >> 16) & 0xFF) - ((b >> 16) & 0xFF);
+    final dg = ((a >> 8) & 0xFF) - ((b >> 8) & 0xFF);
+    final db = (a & 0xFF) - (b & 0xFF);
+    return (dr * dr + dg * dg + db * db).toDouble();
+  }
+
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Give it a name first')));
       return;
     }
+
+    // Duplicate guard: warn when a NEW item looks like an existing one
+    // (same category, very close color).
+    if (isNew && _colorValue != null) {
+      final existing = await AppDb.instance.allItems();
+      ClothingItem? similar;
+      for (final i in existing) {
+        if (i.category != _category || i.colorValue == null) continue;
+        if (_colorDist(i.colorValue!, _colorValue!) <= 60 * 60) {
+          similar = i;
+          break;
+        }
+      }
+      if (similar != null && mounted) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Possible duplicate'),
+            content: Text(
+                'This looks a lot like "${similar!.name}" already in your '
+                'closet (same category, similar color). Add anyway?'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('Add anyway')),
+            ],
+          ),
+        );
+        if (proceed != true) return;
+      }
+    }
+
     final item = ClothingItem(
       id: widget.item?.id ?? const Uuid().v4(),
       name: _name.text.trim(),
@@ -100,6 +143,10 @@ class _ItemEditScreenState extends State<ItemEditScreen> {
       photoPath: _photoPath,
       inLaundry: _inLaundry,
       timesWorn: widget.item?.timesWorn ?? 0,
+      // Tossing it in the laundry resets the wear-since-wash counter.
+      wornSinceWash: (_inLaundry && !(widget.item?.inLaundry ?? false))
+          ? 0
+          : (widget.item?.wornSinceWash ?? 0),
       isSample: false, // editing a sample makes it "yours"
     );
     await AppDb.instance.upsertItem(item);
